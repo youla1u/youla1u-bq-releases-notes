@@ -178,6 +178,9 @@ function renderFeed() {
                         <div class="update-badge-row">
                             <span class="type-badge ${update.type.toLowerCase()}">${update.type}</span>
                             <div class="card-actions">
+                                <button class="btn-action copy-single" title="Copier cette mise à jour dans le presse-papiers">
+                                    <i data-lucide="copy"></i>
+                                </button>
                                 <button class="btn-action tweet" title="Tweet this update">
                                     <i data-lucide="twitter"></i>
                                 </button>
@@ -201,6 +204,24 @@ function renderFeed() {
                     // Prevent action triggers from triggering card select
                     if (e.target.closest('a') || e.target.closest('.btn-action')) return;
                     toggleSelectUpdate(entry, originalIndex, update);
+                });
+                
+                // Action: Copier cette mise à jour
+                const btnCopySingle = card.querySelector('.btn-action.copy-single');
+                btnCopySingle.addEventListener('click', async (e) => {
+                    e.stopPropagation();
+                    try {
+                        await navigator.clipboard.writeText(update.text_content);
+                        const originalHTML = btnCopySingle.innerHTML;
+                        btnCopySingle.innerHTML = `<i data-lucide="check" style="color: var(--color-feature); width: 16px; height: 16px;"></i>`;
+                        initIcons();
+                        setTimeout(() => {
+                            btnCopySingle.innerHTML = originalHTML;
+                            initIcons();
+                        }, 2000);
+                    } catch (err) {
+                        console.error('Erreur lors de la copie : ', err);
+                    }
                 });
                 
                 // Action: Tweet this update specifically
@@ -420,12 +441,108 @@ function openTweetModalForSingle(entry, update) {
     openTweetModal(tweetText);
 }
 
+// Export visible releases to CSV
+function exportToCSV() {
+    let csvRows = [];
+    // CSV Headers
+    csvRows.push(['Date', 'Type', 'Content', 'Link'].map(h => `"${h.replace(/"/g, '""')}"`).join(','));
+    
+    state.releases.forEach(entry => {
+        const matchedUpdates = entry.updates.filter(update => {
+            const matchesType = state.currentFilter === 'all' || 
+                                update.type.toLowerCase() === state.currentFilter.toLowerCase();
+            const matchesSearch = !state.searchQuery || 
+                                  update.text_content.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
+                                  entry.date.toLowerCase().includes(state.searchQuery.toLowerCase()) ||
+                                  update.type.toLowerCase().includes(state.searchQuery.toLowerCase());
+            return matchesType && matchesSearch;
+        });
+        
+        matchedUpdates.forEach(update => {
+            const date = entry.date.replace(/"/g, '""');
+            const type = update.type.replace(/"/g, '""');
+            const content = update.text_content.replace(/"/g, '""').replace(/\n/g, ' ');
+            const link = entry.link.replace(/"/g, '""');
+            csvRows.push(`"${date}","${type}","${content}","${link}"`);
+        });
+    });
+    
+    if (csvRows.length <= 1) {
+        alert("Aucune note de version à exporter avec les filtres actuels.");
+        return;
+    }
+    
+    const csvContent = csvRows.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `bigquery_release_notes_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Light / Dark Theme Management
+function initTheme() {
+    const btnThemeToggle = document.getElementById('btn-theme-toggle');
+    if (!btnThemeToggle) return;
+    
+    const moonIcon = btnThemeToggle.querySelector('.theme-icon-moon');
+    const sunIcon = btnThemeToggle.querySelector('.theme-icon-sun');
+    
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    if (savedTheme === 'light') {
+        document.body.classList.add('light-theme');
+        moonIcon.classList.add('hidden');
+        sunIcon.classList.remove('hidden');
+    } else {
+        document.body.classList.remove('light-theme');
+        moonIcon.classList.remove('hidden');
+        sunIcon.classList.add('hidden');
+    }
+}
+
+function toggleTheme() {
+    const btnThemeToggle = document.getElementById('btn-theme-toggle');
+    if (!btnThemeToggle) return;
+    
+    const moonIcon = btnThemeToggle.querySelector('.theme-icon-moon');
+    const sunIcon = btnThemeToggle.querySelector('.theme-icon-sun');
+    
+    if (document.body.classList.contains('light-theme')) {
+        document.body.classList.remove('light-theme');
+        localStorage.setItem('theme', 'dark');
+        moonIcon.classList.remove('hidden');
+        sunIcon.classList.add('hidden');
+    } else {
+        document.body.classList.add('light-theme');
+        localStorage.setItem('theme', 'light');
+        moonIcon.classList.add('hidden');
+        sunIcon.classList.remove('hidden');
+    }
+    initIcons();
+}
+
 // Setup Event Listeners
 function setupEventListeners() {
     // Refresh Button
     btnRefresh.addEventListener('click', () => {
         fetchReleases(true);
     });
+    
+    // Export CSV Button
+    const btnExport = document.getElementById('btn-export');
+    if (btnExport) {
+        btnExport.addEventListener('click', exportToCSV);
+    }
+    
+    // Theme Toggle Button
+    const btnThemeToggle = document.getElementById('btn-theme-toggle');
+    if (btnThemeToggle) {
+        btnThemeToggle.addEventListener('click', toggleTheme);
+    }
     
     // Search
     searchInput.addEventListener('input', (e) => {
@@ -509,6 +626,7 @@ function setupEventListeners() {
 
 // Document Ready
 document.addEventListener('DOMContentLoaded', () => {
+    initTheme();
     setupEventListeners();
     fetchReleases();
 });
