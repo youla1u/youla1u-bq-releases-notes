@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Main Style Sheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <div class="logo-icon">BQ</div>
+                    <span>BigQuery Notes</span>
+                </div>
+            </div>
+
+            <div class="sidebar-section">
+                <h3>Search & Filters</h3>
+                <div class="search-box">
+                    <i data-lucide="search" class="search-icon"></i>
+                    <input type="text" id="search-input" placeholder="Search updates...">
+                </div>
+
+                <div class="filter-group">
+                    <label>Filter by Type</label>
+                    <div class="filter-chips">
+                        <button class="chip active" data-type="all">All Updates</button>
+                        <button class="chip" data-type="Feature"><span class="dot dot-feature"></span>Features</button>
+                        <button class="chip" data-type="Issue"><span class="dot dot-issue"></span>Issues</button>
+                        <button class="chip" data-type="Deprecation"><span class="dot dot-deprecation"></span>Deprecations</button>
+                        <button class="chip" data-type="General"><span class="dot dot-general"></span>General</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar-section selection-section hidden" id="selection-section">
+                <div class="section-title-row">
+                    <h3>Selected Updates</h3>
+                    <button class="btn-clear-selection" id="btn-clear-selection">Clear</button>
+                </div>
+                <div class="selected-items-list" id="selected-items-list">
+                    <!-- Selected items inserted here -->
+                </div>
+                <button class="btn btn-primary btn-tweet-selected" id="btn-tweet-selected">
+                    <i data-lucide="twitter"></i> Tweet Selected (<span id="selected-count">0</span>)
+                </button>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="status-indicator">
+                    <span class="pulse-dot" id="sync-dot"></span>
+                    <span id="sync-status">Connected</span>
+                </div>
+                <div class="cache-time" id="cache-time">Last checked: Just now</div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <header class="top-header">
+                <div class="header-left">
+                    <h1>BigQuery Release Notes</h1>
+                    <p class="subtitle">Monitor official BigQuery updates, features, and fixes in real-time.</p>
+                </div>
+                <div class="header-right">
+                    <button class="btn btn-secondary btn-refresh" id="btn-refresh">
+                        <i data-lucide="refresh-cw" class="icon-refresh"></i>
+                        <span>Refresh</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Loading overlay & skeleton screen -->
+            <div id="loading-state" class="loading-state hidden">
+                <div class="skeleton-card">
+                    <div class="skeleton-header"></div>
+                    <div class="skeleton-body"></div>
+                    <div class="skeleton-body"></div>
+                </div>
+                <div class="skeleton-card">
+                    <div class="skeleton-header"></div>
+                    <div class="skeleton-body"></div>
+                </div>
+            </div>
+
+            <!-- Empty / No results state -->
+            <div id="empty-state" class="empty-state hidden">
+                <i data-lucide="alert-circle" class="empty-icon"></i>
+                <h2>No release notes found</h2>
+                <p>Try resetting your search query or refreshing the feed.</p>
+                <button class="btn btn-primary" id="btn-reset-filters">Reset Filters</button>
+            </div>
+
+            <!-- Feed content -->
+            <div id="feed-container" class="feed-container">
+                <!-- Javascript will populate this with release note cards -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Tweet Composer Modal -->
+    <div class="modal-backdrop hidden" id="tweet-modal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h2>Compose Tweet</h2>
+                <button class="btn-close-modal" id="btn-close-modal">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p class="modal-instructions">Review and edit your tweet. It will open in X (Twitter) ready to publish.</p>
+                
+                <!-- Mock Tweet Card preview -->
+                <div class="tweet-preview-card">
+                    <div class="tweet-user-info">
+                        <div class="tweet-avatar">
+                            <i data-lucide="user"></i>
+                        </div>
+                        <div class="tweet-user-details">
+                            <span class="tweet-name">You</span>
+                            <span class="tweet-handle">@username</span>
+                        </div>
+                        <div class="tweet-x-logo">
+                            <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" fill="currentColor">
+                                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                            </svg>
+                        </div>
+                    </div>
+                    
+                    <div class="tweet-textarea-wrapper">
+                        <textarea id="tweet-textarea" rows="6" maxlength="500" placeholder="What's happening?"></textarea>
+                    </div>
+                    
+                    <div class="tweet-footer">
+                        <div class="character-count-badge" id="character-count-badge">
+                            <span id="char-count">0</span> / 280
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-alert hidden" id="char-warning-alert">
+                    <i data-lucide="alert-triangle"></i>
+                    <span>Your tweet exceeds 280 characters. X Premium users can post longer, but standard posts will be truncated.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" id="btn-copy-tweet">
+                    <i data-lucide="copy"></i>
+                    <span>Copy Text</span>
+                </button>
+                <a href="#" target="_blank" class="btn btn-primary btn-tweet-submit" id="btn-tweet-submit">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" width="16" height="16" fill="currentColor" style="margin-right: 8px;">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                    </svg>
+                    <span>Post on X</span>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main JavaScript App -->
+    <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>
